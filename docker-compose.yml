@@ -1,0 +1,60 @@
+services:
+  app:
+    build: .
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./logs:/root/logs
+    networks:
+      - observability
+
+  promtail:
+    image: grafana/promtail:3.1.0
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./configs/promtail-config.yaml:/etc/promtail/config.yml
+    networks:
+      - observability
+    depends_on:
+      - loki
+
+  loki:
+    image: grafana/loki:3.1.0
+    ports:
+      - "3100:3100"
+    command: -config.file=/etc/loki/local-config.yaml
+    networks:
+      - observability
+
+  prometheus:
+    image: prom/prometheus:v3.1.0
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./configs/prometheus.yml:/etc/prometheus/prometheus.yml
+    networks:
+      - observability
+    depends_on:
+      - app
+
+  grafana:
+    image: grafana/grafana:11.2.0
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+    volumes:
+      - grafana-data:/var/lib/grafana
+    networks:
+      - observability
+    depends_on:
+      - prometheus
+      - loki
+
+networks:
+  observability:
+    driver: bridge
+
+volumes:
+  grafana-data:
